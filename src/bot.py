@@ -2,7 +2,7 @@ import argparse
 import logging
 import sys
 from dotenv import load_dotenv
-from content_manager import ContentManager
+from content_manager import ContentManager, HistoryError
 from reply_engine import ReplyEngine
 from x_client import XClient
 
@@ -13,6 +13,43 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)]
 )
 logger = logging.getLogger(__name__)
+
+
+def post_word(cm, client, dry_run):
+    """Records the word before posting, and restores the record if the post fails.
+
+    A word is written to the history first so a crash cannot leave a posted word
+    unrecorded. If the post is rejected the record is removed again. If that removal
+    cannot be saved the word stays recorded, which skips a word rather than posting one twice.
+    """
+    word_data = cm.get_next_word()
+    if not word_data:
+        logger.error("Failed to generate word data. Check Groq API key and logs.")
+        return 1
+
+    post_content = cm.generate_post_text(word_data)
+
+    if dry_run:
+        logger.info(f"[DRY RUN] Content to post:\n{post_content}")
+        return 0
+
+    try:
+        cm.mark_as_used(word_data['word'])
+    except HistoryError as exc:
+        logger.error("Not posting: %s", exc)
+        return 1
+
+    if client.post_tweet(post_content):
+        logger.info(f"Posted and marked '{word_data['word']}' as used.")
+        return 0
+
+    logger.error("Failed to post tweet.")
+    try:
+        cm.unmark(word_data['word'])
+    except HistoryError as exc:
+        logger.error("Posted nothing, but could not restore the history: %s", exc)
+    return 1
+
 
 def main():
     parser = argparse.ArgumentParser(description="X Vocabulary Bot")
@@ -25,55 +62,35 @@ def main():
     # Load env vars
     load_dotenv()
 
-    # Initialize components
-    cm = ContentManager()
+    try:
+        cm = ContentManager()
+    except HistoryError as exc:
+        logger.error("%s", exc)
+        sys.exit(1)
+
     reply_engine = ReplyEngine()
 
     if args.mode == "post":
         logger.info("Starting Curated Word Post job...")
-        word_data = cm.get_next_word()
+        sys.exit(post_word(cm, XClient(), args.dry_run))
 
-        if not word_data:
-            logger.error("Failed to generate word data. Check Groq API key and logs.")
-            # Exit with code 1 so GitHub Actions shows a Failure Red X
-            sys.exit(1)
+    logger.info("Starting Contextual Reply job...")
+    if not args.text:
+        logger.error("Reply mode requires --text argument to analyze.")
+        sys.exit(1)
 
-        post_content = cm.generate_post_text(word_data)
+    analysis = reply_engine.analyze_text(args.text)
+    if not analysis:
+        logger.info("No trigger words found in the text.")
+        return
 
-        if args.dry_run:
-            logger.info(f"[DRY RUN] Content to post:\n{post_content}")
-            # In dry run we don't mark as used to preserve data for real run
-        else:
-            success = XClient().post_tweet(post_content)
-            if success:
-                cm.mark_as_used(word_data['word'])
-                logger.info(f"Posted and marked '{word_data['word']}' as used.")
-            else:
-                logger.error("Failed to post tweet.")
-                sys.exit(1)
+    found_word, suggestion = analysis
+    reply_content = reply_engine.generate_reply(found_word, suggestion)
+    if args.dry_run:
+        logger.info(f"[DRY RUN] Would reply: '{reply_content}'")
+        return
+    logger.info(f"Generated reply: {reply_content}")
 
-    elif args.mode == "reply":
-        logger.info("Starting Contextual Reply job...")
-        if not args.text:
-            logger.error("Reply mode requires --text argument to analyze.")
-            sys.exit(1)
-
-        analysis = reply_engine.analyze_text(args.text)
-        if analysis:
-            found_word, suggestion = analysis
-            reply_content = reply_engine.generate_reply(found_word, suggestion)
-
-            if args.dry_run:
-                logger.info(f"[DRY RUN] Would reply: '{reply_content}'")
-            else:
-                # In a real scenario, we would need the tweet ID to reply to.
-                # Since this is a restricted implementation (Write-only), we assume this might be triggered manually 
-                # or via a future distinct hook that provides tweet_id.
-                # For now, we just post it as a standalone tweet or log it.
-                logger.info(f"Generated reply: {reply_content}")
-                # client.post_tweet(reply_content) # Uncomment if we had a target ID
-        else:
-            logger.info("No trigger words found in the text.")
 
 if __name__ == "__main__":
     main()
