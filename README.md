@@ -1,6 +1,6 @@
 # Vocabulary
 
-A Python project for people who want to run or study a vocabulary bot on X. The job is designed to ask Groq for a word and post it to the configured X account. GitHub currently shows the posting workflow as paused due to inactivity. A separate local example suggests simpler wording; it does not reply on X.
+A Python project for people who want to run or study a vocabulary bot on X. The job is designed to ask Groq for a word and post it to the configured X account. The posting workflow is currently disabled. GitHub disables scheduled workflows after a period without repository activity. A separate local example suggests simpler wording; it does not reply on X.
 
 ## Set up a local copy
 
