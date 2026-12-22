@@ -1,0 +1,27 @@
+# Vocabulary
+
+A Python project for people who want to run or study a vocabulary bot on X. The scheduled job asks Groq for a word and posts it to the configured X account. A separate local example suggests simpler wording; it does not reply on X.
+
+## Set up a local copy
+
+Use Python 3.10. From a clone:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
+
+Run the local wording example with `.venv/bin/python src/reply_engine.py`. It prints one suggested replacement without contacting Groq or X. Run the test suite with `.venv/bin/python -m unittest discover -s tests -v`. Tests use mocks for external services and need no credentials.
+
+## Where the bot runs
+
+- [`src/bot.py`](src/bot.py) contains the CLI for vocabulary generation and the local reply prototype.
+- [`src/reply_engine.py`](src/reply_engine.py) checks words against a local list of alternatives.
+- [`data/`](data/) contains the bot's word history and vocabulary data.
+- [The posting workflow](.github/workflows/daily_post.yml) is separate from CI. Its `30 * * * *` cron runs hourly at minute 30 UTC, despite the workflow's name. It can post as the configured account and commit the word history.
+
+The `--dry-run` flag prevents posting but the vocabulary generation path still calls Groq. It is not the offline example above. Do not use real credentials to test a pull request.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the review process and [CHANGELOG.md](CHANGELOG.md) for unreleased changes.

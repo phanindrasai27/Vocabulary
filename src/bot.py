@@ -1,4 +1,3 @@
-
 import argparse
 import logging
 import sys
@@ -20,7 +19,7 @@ def main():
     parser.add_argument("--mode", choices=["post", "reply"], required=True, help="Mode of operation: 'post' for scheduled words, 'reply' for contextual replies")
     parser.add_argument("--text", help="Text to analyze for reply mode (simulating a tweet)")
     parser.add_argument("--dry-run", action="store_true", help="Run without actually posting to X")
-    
+
     args = parser.parse_args()
 
     # Load env vars
@@ -34,14 +33,14 @@ def main():
     if args.mode == "post":
         logger.info("Starting Curated Word Post job...")
         word_data = cm.get_next_word()
-        
+
         if not word_data:
             logger.error("Failed to generate word data. Check Groq API key and logs.")
             # Exit with code 1 so GitHub Actions shows a Failure Red X
             sys.exit(1)
 
         post_content = cm.generate_post_text(word_data)
-        
+
         if args.dry_run:
             logger.info(f"[DRY RUN] Content to post:\n{post_content}")
             # In dry run we don't mark as used to preserve data for real run
@@ -52,6 +51,7 @@ def main():
                 logger.info(f"Posted and marked '{word_data['word']}' as used.")
             else:
                 logger.error("Failed to post tweet.")
+                sys.exit(1)
 
     elif args.mode == "reply":
         logger.info("Starting Contextual Reply job...")
@@ -63,7 +63,7 @@ def main():
         if analysis:
             found_word, suggestion = analysis
             reply_content = reply_engine.generate_reply(found_word, suggestion)
-            
+
             if args.dry_run:
                 logger.info(f"[DRY RUN] Would reply: '{reply_content}'")
             else:
