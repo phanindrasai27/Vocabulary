@@ -28,7 +28,6 @@ def main():
     # Initialize components
     cm = ContentManager()
     reply_engine = ReplyEngine()
-    client = XClient()
 
     if args.mode == "post":
         logger.info("Starting Curated Word Post job...")
@@ -45,7 +44,7 @@ def main():
             logger.info(f"[DRY RUN] Content to post:\n{post_content}")
             # In dry run we don't mark as used to preserve data for real run
         else:
-            success = client.post_tweet(post_content)
+            success = XClient().post_tweet(post_content)
             if success:
                 cm.mark_as_used(word_data['word'])
                 logger.info(f"Posted and marked '{word_data['word']}' as used.")

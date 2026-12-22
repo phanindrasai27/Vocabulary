@@ -1,6 +1,6 @@
 # Vocabulary
 
-A Python project for people who want to run or study a vocabulary bot on X. The scheduled job asks Groq for a word and posts it to the configured X account. A separate local example suggests simpler wording; it does not reply on X.
+A Python project for people who want to run or study a vocabulary bot on X. The job is designed to ask Groq for a word and post it to the configured X account. GitHub currently shows the posting workflow as paused due to inactivity. A separate local example suggests simpler wording; it does not reply on X.
 
 ## Set up a local copy
 
@@ -20,7 +20,7 @@ Run the local wording example with `.venv/bin/python src/reply_engine.py`. It pr
 - [`src/bot.py`](src/bot.py) contains the CLI for vocabulary generation and the local reply prototype.
 - [`src/reply_engine.py`](src/reply_engine.py) checks words against a local list of alternatives.
 - [`data/`](data/) contains the bot's word history and vocabulary data.
-- [The posting workflow](.github/workflows/daily_post.yml) is separate from CI. Its `30 * * * *` cron runs hourly at minute 30 UTC, despite the workflow's name. It can post as the configured account and commit the word history.
+- [The posting workflow](.github/workflows/daily_post.yml) is separate from CI. Its `30 * * * *` cron is configured to run hourly at minute 30 UTC when enabled. It is currently paused. An enabled successful job can post to the configured account and commit the word history.
 
 The `--dry-run` flag prevents posting but the vocabulary generation path still calls Groq. It is not the offline example above. Do not use real credentials to test a pull request.
 
