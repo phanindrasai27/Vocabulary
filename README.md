@@ -22,7 +22,7 @@ Run the local wording example with `.venv/bin/python src/reply_engine.py`. It pr
 - [`data/`](data/) contains the bot's word history and vocabulary data.
 - [The posting workflow](.github/workflows/daily_post.yml) is separate from CI. Its `30 * * * *` cron is configured to run hourly at minute 30 UTC when enabled. It is currently paused. An enabled successful job can post to the configured account and commit the word history.
 
-A word is written to the history before it is posted, and removed again only if this run added it and the post was definitively rejected. A post that errors without a clear rejection, such as a timeout, may have reached X, so the word stays recorded rather than being posted twice. The record is durable once the workflow commits it: the history commit runs even when the job fails after posting. If the history cannot be read or written, the job exits with an error instead of starting a new history.
+A word is written to the history before it is posted, and removed again only if this run added it and X definitively rejected the post. When the outcome is unknown, such as a timeout, the word stays recorded and the run fails, because the tweet may already exist. The record is durable once the workflow commits it: the history commit runs even when the job fails after posting. If the history cannot be read or written, the job exits with an error instead of starting a new history.
 
 The `--dry-run` flag prevents posting but the vocabulary generation path still calls Groq. It is not the offline example above. Do not use real credentials to test a pull request.
 

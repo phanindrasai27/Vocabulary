@@ -20,12 +20,43 @@ class BotTests(unittest.TestCase):
              patch.object(bot, "ContentManager") as manager, \
              patch.object(bot, "XClient") as service:
             manager.return_value.get_next_word.return_value = {"word": "test"}
-            service.return_value.post_tweet.return_value = False
+            service.return_value.post_tweet.return_value = "rejected"
             with self.assertRaises(SystemExit) as err:
                 bot.main()
             self.assertEqual(err.exception.code, 1)
             manager.return_value.mark_as_used.assert_called_once_with("test")
             manager.return_value.unmark.assert_called_once_with("test")
+
+    def test_an_unknown_outcome_keeps_the_record_and_fails(self):
+        with patch.object(sys, "argv", ["bot.py", "--mode", "post"]), \
+             patch.object(bot, "load_dotenv"), \
+             patch.object(bot, "ContentManager") as manager, \
+             patch.object(bot, "XClient") as service:
+            manager.return_value.get_next_word.return_value = {"word": "test"}
+            service.return_value.post_tweet.return_value = "unknown"
+            with self.assertRaises(SystemExit) as err:
+                bot.main()
+            self.assertEqual(err.exception.code, 1)
+            manager.return_value.unmark.assert_not_called()
+
+    def test_the_real_wrapper_reports_three_outcomes(self):
+        keys = dict.fromkeys(
+            ("CONSUMER_KEY", "CONSUMER_SECRET", "ACCESS_TOKEN", "ACCESS_TOKEN_SECRET"),
+            "offline-test-value",
+        )
+        with patch.dict(os.environ, keys, clear=True), \
+             patch.object(x_client.tweepy, "Client") as client:
+            wrapper = x_client.XClient()
+            client.return_value.create_tweet.return_value.data = {"id": "1"}
+            self.assertEqual(wrapper.post_tweet("text"), "posted")
+            client.return_value.create_tweet.side_effect = TimeoutError("timed out")
+            self.assertEqual(wrapper.post_tweet("text"), "unknown")
+            response = type(
+                "Response", (),
+                {"status": 403, "reason": "Forbidden", "text": "no", "json": lambda self: {}},
+            )()
+            client.return_value.create_tweet.side_effect = x_client.tweepy.Forbidden(response)
+            self.assertEqual(wrapper.post_tweet("text"), "rejected")
 
     def test_dry_run_never_posts_or_records(self):
         with patch.object(sys, "argv", ["bot.py", "--mode", "post", "--dry-run"]), \

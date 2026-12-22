@@ -34,19 +34,25 @@ class XClient:
             self.client = None
 
     def post_tweet(self, text, reply_to_id=None):
-        """Posts a tweet."""
+        """Posts a tweet.
+
+        Returns one of three outcomes, because they call for different handling:
+        "posted", "rejected" when X clearly refused, or "unknown" when the request may
+        have reached X. An "unknown" result must never be retried as if nothing happened.
+        """
         if not self.client:
             logger.error("No X client is configured; nothing was posted.")
-            return False
+            return "rejected"
 
         try:
             response = self.client.create_tweet(text=text, in_reply_to_tweet_id=reply_to_id)
             tweet_id = response.data['id']
-            # Construct URL for validation
-            # Note: We don't know the username dynamically without an extra API call, 
-            # but 'x.com/i/web/status/<id>' works for redirection.
+            # 'x.com/i/web/status/<id>' works for redirection without another API call.
             logger.info(f"Tweet posted successfully! 🚀\nTweet ID: {tweet_id}\nURL: https://x.com/i/web/status/{tweet_id}")
-            return True
+            return "posted"
+        except (tweepy.Unauthorized, tweepy.Forbidden, tweepy.NotFound, tweepy.BadRequest) as e:
+            logger.error(f"X rejected the post: {e}")
+            return "rejected"
         except Exception as e:
-            logger.error(f"Failed to post tweet: {e}")
-            return False
+            logger.error(f"Post outcome unknown, it may have been published: {e}")
+            return "unknown"
