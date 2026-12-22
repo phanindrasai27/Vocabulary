@@ -59,10 +59,16 @@ class ContentManager:
         return None
 
     def mark_as_used(self, word_text):
-        """Records a word as used and saves immediately."""
-        if word_text not in self.history:
+        """Records a word as used and saves immediately.
+
+        Returns True only when this call added the word, so a failed post can put the
+        history back exactly as it was without deleting an earlier legitimate record.
+        """
+        added = word_text not in self.history
+        if added:
             self.history.append(word_text)
-        self.save_history()
+            self.save_history()
+        return added
 
     def unmark(self, word_text):
         """Removes a word recorded before a post that did not go out."""

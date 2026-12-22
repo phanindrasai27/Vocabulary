@@ -111,6 +111,15 @@ class HistoryTests(unittest.TestCase):
                 cm.mark_as_used("next")
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), ["kept"])
 
+    def test_a_word_that_was_already_recorded_survives_a_failed_post(self):
+        existing = [f"word-{index}" for index in range(313)]
+        self.path.write_text(json.dumps(existing), encoding="utf-8")
+        before = self.path.read_bytes()
+        cm = self.manager()
+        self.assertFalse(cm.mark_as_used("word-7"))
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(len(cm.history), 313)
+
     def test_the_command_fails_before_posting_when_the_history_is_unreadable(self):
         with patch.object(sys, "argv", ["bot.py", "--mode", "post"]), \
              patch.object(bot, "load_dotenv"), \

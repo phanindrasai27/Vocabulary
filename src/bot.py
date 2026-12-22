@@ -19,8 +19,9 @@ def post_word(cm, client, dry_run):
     """Records the word before posting, and restores the record if the post fails.
 
     A word is written to the history first so a crash cannot leave a posted word
-    unrecorded. If the post is rejected the record is removed again. If that removal
-    cannot be saved the word stays recorded, which skips a word rather than posting one twice.
+    unrecorded, and it is removed again only if this run added it and the post was
+    definitively rejected. A timeout is not a definitive rejection: the tweet may exist,
+    so the word stays recorded rather than being posted a second time.
     """
     word_data = cm.get_next_word()
     if not word_data:
@@ -34,7 +35,7 @@ def post_word(cm, client, dry_run):
         return 0
 
     try:
-        cm.mark_as_used(word_data['word'])
+        added = cm.mark_as_used(word_data['word'])
     except HistoryError as exc:
         logger.error("Not posting: %s", exc)
         return 1
@@ -44,6 +45,9 @@ def post_word(cm, client, dry_run):
         return 0
 
     logger.error("Failed to post tweet.")
+    if not added:
+        logger.error("This word was already recorded, so the history is left as it was.")
+        return 1
     try:
         cm.unmark(word_data['word'])
     except HistoryError as exc:

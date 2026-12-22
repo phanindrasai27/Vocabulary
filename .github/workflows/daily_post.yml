@@ -6,6 +6,12 @@ on:
     - cron: '30 * * * *'
   workflow_dispatch:
 
+# One writer at a time: an hourly run and a manual dispatch must not both post from the
+# same history. The newer run waits instead of cancelling the older one mid-post.
+concurrency:
+  group: vocabulary-post
+  cancel-in-progress: false
+
 jobs:
   post-word:
     runs-on: ubuntu-latest
@@ -36,6 +42,7 @@ jobs:
           python src/bot.py --mode post
 
       - name: Commit and Push changes
+        if: always()
         uses: stefanzweifel/git-auto-commit-action@3ea6ae190baf489ba007f7c92608f33ce20ef04a # v4
         with:
           commit_message: "Update vocabulary history (Automated)"
